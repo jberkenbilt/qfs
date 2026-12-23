@@ -35,11 +35,12 @@ func WithoutChecksumWarnings(options *s3.Options) {
 }
 
 // WithPathStyleForCustomEndpoint enables path-style S3 addressing
-// when a custom endpoint (AWS_ENDPOINT_URL) is configured. Most
-// non-AWS S3-compatible servers require path-style addressing; real
-// AWS S3 uses the SDK's default virtual-hosted style.
+// when a custom endpoint is configured, whether in the environment or
+// in the AWS configuration file. Most non-AWS S3-compatible servers
+// require path-style addressing; real AWS S3 uses the SDK's default
+// virtual-hosted style.
 func WithPathStyleForCustomEndpoint(options *s3.Options) {
-	if _, ok := os.LookupEnv("AWS_ENDPOINT_URL"); ok {
+	if options.BaseEndpoint != nil {
 		options.UsePathStyle = true
 	}
 }
