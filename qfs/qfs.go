@@ -460,7 +460,7 @@ func (p *parser) doInitRepo() error {
 	r, err := repo.New(
 		repo.WithLocalTop(p.top),
 		repo.WithS3Client(S3Client),
-		repo.WithSilentMinVersion(),
+		repo.WithInitializing(),
 	)
 	if err != nil {
 		return err

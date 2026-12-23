@@ -44,15 +44,15 @@ const QfsMinVersion = "0.3.0"
 type Options func(*Repo)
 
 type Repo struct {
-	localTop                string
-	bucket                  string
-	prefix                  string
-	s3Client                *s3.Client
-	silentInitialMinVersion bool
-	initialized             bool
-	src                     *s3source.S3Source
-	repoDb                  database.Database
-	downloadedRepoDb        bool
+	localTop         string
+	bucket           string
+	prefix           string
+	s3Client         *s3.Client
+	initializing     bool
+	initialized      bool
+	src              *s3source.S3Source
+	repoDb           database.Database
+	downloadedRepoDb bool
 }
 
 type PushConfig struct {
@@ -139,6 +139,11 @@ func New(options ...Options) (*Repo, error) {
 		r.s3Client = s3.NewFromConfig(
 			cfg, s3lister.WithoutChecksumWarnings, s3lister.WithPathStyleForCustomEndpoint)
 	}
+	if !r.initializing {
+		if err = r.checkInitialized(); err != nil {
+			return nil, err
+		}
+	}
 	if err = r.checkQfsVersion(); err != nil {
 		return nil, err
 	}
@@ -151,9 +156,12 @@ func WithLocalTop(path string) func(r *Repo) {
 	}
 }
 
-func WithSilentMinVersion() func(r *Repo) {
+// WithInitializing opens the repository for init-repo: the repository doesn't
+// have to be initialized, and a missing minimum version is set without
+// prompting.
+func WithInitializing() func(r *Repo) {
 	return func(r *Repo) {
-		r.silentInitialMinVersion = true
+		r.initializing = true
 	}
 }
 
@@ -181,6 +189,27 @@ func parseVersion(v string) ([]int, error) {
 		result[i] = n
 	}
 	return result, nil
+}
+
+func (r *Repo) checkInitialized() error {
+	src, err := s3source.New(
+		r.bucket,
+		r.prefix,
+		s3source.WithS3Client(r.s3Client),
+	)
+	if err != nil {
+		// TEST: NOT COVERED
+		return err
+	}
+	_, err = fileinfo.NewPath(src, repofiles.RepoDb()).FileInfo()
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf(
+			"repository s3://%s/%s is not initialized; run qfs init-repo",
+			r.bucket,
+			r.prefix,
+		)
+	}
+	return err
 }
 
 func (r *Repo) checkQfsVersion() error {
@@ -229,7 +258,7 @@ func (r *Repo) checkQfsVersion() error {
 			repoVersion,
 		)
 	}
-	if !(missing && r.silentInitialMinVersion) {
+	if !(missing && r.initializing) {
 		fmt.Printf(`
 This version of qfs writes the repository in a way that requires a qfs
 version ≥ %v. If you allow qfs to update the minimum required version,

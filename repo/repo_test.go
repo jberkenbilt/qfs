@@ -2742,7 +2742,23 @@ func TestMinVersion(t *testing.T) {
 
 	testutil.Check(t, os.MkdirAll(j("site1/"+repofiles.Top), 0o777))
 	writeFile(t, j("site1/"+repofiles.RepoConfig), time.Now().UnixMilli(), 0o644, "s3://"+testBucket+"/version")
-	err := qfs.RunWithArgs([]string{"qfs", "init-repo", "--top", j("site1")})
+
+	// An uninitialized repository also has no min-version, but there is nothing to upgrade.
+	var err error
+	testutil.ExpStdout(
+		t,
+		func() {
+			err = qfs.RunWithArgs([]string{"qfs", "push", "--top", j("site1")})
+			if err == nil || !strings.Contains(err.Error(), "not initialized; run qfs init-repo") {
+				t.Errorf("%v", err)
+			}
+		},
+		"",
+		"",
+	)
+	checkMessages(t, []string{})
+
+	err = qfs.RunWithArgs([]string{"qfs", "init-repo", "--top", j("site1")})
 	if err != nil {
 		t.Errorf("init: %v", err)
 	}
