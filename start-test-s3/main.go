@@ -12,8 +12,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	_, err = s.Start()
-	if err != nil {
+	if err := s.Start(); err != nil {
 		return err
 	}
 	fmt.Print(s.Env())

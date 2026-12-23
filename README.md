@@ -826,14 +826,15 @@ You can run
 ```sh
 eval $(./bin/start-test-s3)
 ```
-to start a test S3 server. The presence of `AWS_ENDPOINT_URL` in the environment will force the test
-suite to use it.
+to start a test S3 server. This also sets `QFS_TEST_SERVER_RUNNING`, which makes the test suite use
+that server rather than starting its own. After stopping the server, unset the variable or use a new
+shell.
 
 You can also run tests with a "real" s3 or any other S3 backend that is set in your environment. To
-do so, set the environment variable `QFS_TEST_REAL_S3`. This will create a bucket whose name starts
-with `qfs-test-repo-`, which you will have to manually empty and delete at the end. The bucket will
-be deleted if tests passed and kept otherwise. If `QFS_TEST_KEEP_BUCKET` is set, then the bucket
-will retained even if tests pass.
+do so, set the environment variable `QFS_TEST_USE_AWS_CONFIG`. This will create a bucket whose name
+starts with `qfs-test-repo-`. The bucket will be deleted if tests pass. Otherwise, it will be kept,
+and you will have to empty and delete it manually. If `QFS_TEST_KEEP_BUCKET` is set, the bucket will
+be retained even if tests pass.
 
 # Comparison with qsync
 

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
@@ -29,6 +30,7 @@ import (
 	"github.com/jberkenbilt/qfs/qfs"
 	"github.com/jberkenbilt/qfs/repo"
 	"github.com/jberkenbilt/qfs/repofiles"
+	"github.com/jberkenbilt/qfs/s3lister"
 	"github.com/jberkenbilt/qfs/s3source"
 	"github.com/jberkenbilt/qfs/s3test"
 	"github.com/jberkenbilt/qfs/testutil"
@@ -38,55 +40,47 @@ var testBucket = func() string {
 	return fmt.Sprintf("qfs-test-repo-%d", time.Now().UnixMilli())
 }()
 
-var testS3 struct {
-	s3      *s3test.S3Test
-	started bool
-}
+// testS3 is nil when the tests use an external server.
+var testS3 *s3test.S3Test
 var s3Client *s3.Client
 var ctx = context.Background()
 
 func startTestS3() {
-	s, err := s3test.New()
+	_, useAwsConfig := os.LookupEnv("QFS_TEST_USE_AWS_CONFIG")
+	_, serverRunning := os.LookupEnv(s3test.RunningEnv)
+	if !useAwsConfig && !serverRunning {
+		s, err := s3test.New()
+		if err != nil {
+			panic(err.Error())
+		}
+		if err := s.Start(); err != nil {
+			panic(err.Error())
+		}
+		s.SetEnvironmentVariables()
+		testS3 = s
+	}
+	cfg, err := config.LoadDefaultConfig(ctx)
 	if err != nil {
 		panic(err.Error())
 	}
-	started, err := s.Start()
-	if err != nil {
-		panic(err.Error())
-	}
-	s.SetEnvironmentVariables()
-	testS3.started = started
-	testS3.s3 = s
-	s3Client = s.Client()
+	s3Client = s3.NewFromConfig(
+		cfg, s3lister.WithoutChecksumWarnings, s3lister.WithPathStyleForCustomEndpoint)
 }
 
 func TestMain(m *testing.M) {
 	startTestS3()
 	status := m.Run()
-	if testS3.started {
-		err := testS3.s3.Stop()
+	if testS3 != nil {
+		err := testS3.Stop()
 		if err != nil {
 			fmt.Printf("WARNING: errors stopping s3 test server: %v", err)
 		}
-	}
-	if status == 0 {
+	} else if status == 0 {
 		if _, ok := os.LookupEnv("QFS_TEST_KEEP_BUCKET"); !ok {
 			deleteTestBucket()
 		}
 	}
 	os.Exit(status)
-}
-
-func TestStartS3Test(t *testing.T) {
-	// The test server is started by setup/tear-down. This exercises
-	// that we can detect when it's already running.
-	s, err := s3test.New()
-	testutil.Check(t, err)
-	started, err := s.Start()
-	testutil.Check(t, err)
-	if started {
-		t.Errorf("test server should already be running")
-	}
 }
 
 func deleteTestBucket() {
