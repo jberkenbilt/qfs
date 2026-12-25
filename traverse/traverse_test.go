@@ -344,3 +344,42 @@ func TestFilterInteraction(t *testing.T) {
 		t.Errorf("wrong errors: %#v", allErrors)
 	}
 }
+
+func TestSlowParent(t *testing.T) {
+	// If the traversal thinks it is finished while the top directory's worker is
+	// still paused, it drops whatever it hasn't reached. Finishing "file" is what
+	// could make it think so, and the nested directories give it something to drop.
+	tmp := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tmp, "file"), nil, 0644); err != nil {
+		t.Fatal(err.Error())
+	}
+	expPaths := []string{".", "file"}
+	dir := "dir"
+	for range 20 {
+		expPaths = append(expPaths, dir)
+		dir = filepath.Join(dir, "dir")
+	}
+	if err := os.MkdirAll(filepath.Join(tmp, expPaths[len(expPaths)-1]), 0777); err != nil {
+		t.Fatal(err.Error())
+	}
+	sort.Strings(expPaths)
+	traverse.TestAfterQueue = func(path string) {
+		if path == "." {
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	defer func() { traverse.TestAfterQueue = nil }()
+
+	tr, err := traverse.New(tmp)
+	if err != nil {
+		t.Fatal(err.Error())
+	}
+	files, err := tr.Traverse(nil, nil)
+	if err != nil {
+		t.Fatal(err.Error())
+	}
+	paths := misc.SortedKeys(files.Database())
+	if !slices.Equal(paths, expPaths) {
+		t.Errorf("wrong paths: %#v", paths)
+	}
+}

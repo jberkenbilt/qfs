@@ -21,6 +21,10 @@ import (
 
 var numWorkers = 5 * runtime.NumCPU()
 
+// TestAfterQueue is for the test suite. If set, workers call it with a node's
+// path after making the node's children available to other workers.
+var TestAfterQueue func(path string)
+
 type Options func(*Traverser)
 
 type Result struct {
@@ -119,12 +123,17 @@ func (tr *Traverser) worker() {
 		if err := tr.getNode(node); err != nil {
 			tr.errChan <- err
 		}
-		tr.q.Push(node.children...)
+		// Count the children before queuing them. Otherwise, another worker could finish
+		// a child and bring pending to zero, ending the traversal early.
 		if tr.pending.Add(int64(len(node.children))-1) == 0 {
 			select {
 			case tr.zero <- struct{}{}:
 			default:
 			}
+		}
+		tr.q.Push(node.children...)
+		if TestAfterQueue != nil {
+			TestAfterQueue(node.path)
 		}
 	}
 }
