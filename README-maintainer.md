@@ -23,6 +23,7 @@ Update version number in qfs/qfs.go
 ```shell
 version=x.y.z
 git tag -s v$version @ -m"qfs $version"
+git rev-parse @ qfs/main
 git push qfs v$version
 ```
 
