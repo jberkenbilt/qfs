@@ -61,7 +61,7 @@ type parser struct {
 // the option's entry is called. Otherwise, the `""` entry is called for
 // positional options.
 
-const Version = "0.3.1"
+const Version = "0.3.2"
 
 type argHandler struct {
 	fn   func(*parser, *cobra.Command, string, string)
