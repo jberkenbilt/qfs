@@ -6,7 +6,7 @@ cd $(dirname $0)
 if ! weed version >/dev/null 2>&1; then
     rm -f install.sh
     wget https://raw.githubusercontent.com/seaweedfs/seaweedfs/master/install.sh
-    bash install.sh --dir ~/.local/bin
+    bash install.sh --dir ~/.local/bin ${WEED_VERSION:+--version "$WEED_VERSION"}
     PATH=~/.local/bin:$PATH
     rm -f install.sh
 fi

@@ -25,5 +25,13 @@ jobs:
         with:
           go-version-file: 'go.mod'
           cache: true
+      # The SeaweedFS installer looks up the latest version without authenticating, which
+      # fails when the runner's IP address has reached GitHub's rate limit.
+      - name: Find latest SeaweedFS version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh release view -R seaweedfs/seaweedfs --json tagName -q .tagName)
+          echo "WEED_VERSION=$version" >> "$GITHUB_ENV"
       - name: Test
         run: ./test_all
